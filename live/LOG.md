@@ -29,7 +29,7 @@ Each record is:
 | 25 | n | payload |
 | 25 + n | 4 | CRC-32 of bytes 0 through 24 + n, IEEE 802.3 polynomial, little-endian |
 
-Record total length is `29 + n`, so the empty-payload record is 29 bytes.
+Record total length is `33 + n`, so the empty-payload record is 33 bytes.
 
 Kinds:
 

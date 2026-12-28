@@ -29,7 +29,8 @@ int ret2_file_read(
 
 /* Open a temporary writer in the destination directory. */
 int ret2_writer_open(ret2_writer **out, const char *path);
-/* Return RET2_EORDER if t decreases; any add failure discards the writer. */
+/* Return RET2_EORDER if t decreases. Any add failure discards the writer;
+ * call ret2_writer_close to free it and remove temporary files. */
 int ret2_writer_add(ret2_writer *w, int64_t t, const void *data, size_t len);
 /* Consume w. Errors remove temporary files and leave the destination intact. */
 int ret2_writer_close(ret2_writer *w);

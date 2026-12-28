@@ -447,7 +447,7 @@ replay_mode(const char *path, int bad)
 	ret2 *r = NULL;
 	unsigned char digest[32], want[32];
 	char hex[65];
-	uint64_t count, want_count;
+	uint64_t count = 0, want_count = 0;
 	size_t i;
 	int rc;
 

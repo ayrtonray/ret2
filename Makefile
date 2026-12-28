@@ -1,6 +1,6 @@
 .POSIX:
 
-HARNESS = ${HOME}/.config/opencode/suckless
+HARNESS = tools
 CPPFLAGS = -I. -D_POSIX_C_SOURCE=200809L
 CFLAGS = -std=c99 -pedantic -Wall -Wextra -Os
 
@@ -79,7 +79,7 @@ bench: ${BENCH}
 	./bench_io
 
 lint:
-	${HARNESS}/bin/slint *.c *.h *.sh Makefile proof/*.c hol/*Script.sml io/*.c io/*.h bench/*.c live/*.c live/*.h
+	${HARNESS}/bin/slint *.c *.h *.sh Makefile proof/*.c hol/*Script.sml io/*.c io/*.h bench/*.c live/*.c live/*.h examples/*.c tools/bin/*
 
 check: lint
 	${HARNESS}/bin/sprove .

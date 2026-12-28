@@ -1,0 +1,135 @@
+#!/bin/sh
+# slint - lint C, sh, Makefiles and HOL4 scripts. usage: slint file...
+# Exit 0 clean, 1 findings, 2 missing tool. Never modifies files.
+PATH=$PATH:/opt/homebrew/bin:/usr/local/bin
+export PATH
+base=$(cd "$(dirname "$0")/.." && pwd) || exit 2
+brew=${HOMEBREW_PREFIX:-/opt/homebrew}
+rc=0
+
+need() {
+	command -v "$1" >/dev/null 2>&1 && return 0
+	echo "slint: $1 is not installed; run $base/bin/sinstall" >&2
+	exit 2
+}
+
+# run a command; print its output only when it fails
+try() {
+	out=$("$@" 2>&1) && return 0
+	printf '%s\n' "[$1] $f" "$out" | head -n 60
+	rc=1
+}
+
+fail() {
+	printf '%s: %s\n' "$f" "$1"
+	rc=1
+}
+
+# not tracked by git: written for this stack, so the strict rules apply
+isnew() {
+	! git -C "$dir" ls-files --error-unmatch "$name" >/dev/null 2>&1
+}
+
+# print the nearest file called $1 at or above $dir
+upfind() {
+	d=$dir
+	while :; do
+		[ -f "$d/$1" ] && printf '%s\n' "$d/$1" && return 0
+		[ "$d" = / ] && return 1
+		d=$(dirname "$d")
+	done
+}
+
+lint_c() {
+	need cppcheck
+	need clang-format
+	if style=$(upfind .clang-format); then
+		try clang-format --dry-run --Werror "--style=file:$style" "$f"
+	elif isnew; then
+		try clang-format --dry-run --Werror \
+			"--style=file:$base/clang-format" "$f"
+	fi
+	set -- -std=c99 -pedantic -D_POSIX_C_SOURCE=200809L -Wall -Wextra \
+		-Wshadow -Wvla -Wdeclaration-after-statement \
+		-Wstrict-prototypes -Wmissing-prototypes -Wwrite-strings \
+		-Wno-unused-command-line-argument \
+		-Werror -I"$dir" -I"$dir/.." -isystem "$brew/include"
+	# clang's own per-project flag file, one flag per line
+	if flags=$(upfind compile_flags.txt); then
+		set -- "$@" "@$flags"
+		if grep -nE '^-(w|Wno-.*|Xclang|Xanalyzer)$' "$flags"; then
+			fail "$flags must not silence warnings"
+		fi
+	fi
+	case $f in
+	*_proof.c) set -- "$@" -Wno-missing-prototypes \
+		-Wno-implicit-function-declaration ;;
+	esac
+	try cc "$@" -fsyntax-only -x c "$f"
+	case $f in
+	*.c) try cc "$@" --analyze -Xclang -analyzer-werror \
+		-Xclang -analyzer-output=text -o /dev/null "$f" ;;
+	esac
+	try cppcheck --quiet --std=c99 --error-exitcode=1 \
+		--enable=warning,style,performance,portability \
+		--suppress=missingIncludeSystem --suppress=normalCheckLevelMaxBranches \
+		"$f"
+	if isnew; then
+		try awk -f "$base/cstyle.awk" "$f"
+	fi
+}
+
+lint_sh() {
+	need shellcheck
+	need shfmt
+	need checkbashisms
+	if ! isnew && ! head -n 1 "$f" | grep -Eq '^#! */bin/sh'; then
+		try shellcheck "$f"
+		return
+	fi
+	head -n 1 "$f" | grep -Eq '^#! */bin/sh( |$)' ||
+		fail 'first line must be #!/bin/sh'
+	try dash -n "$f"
+	try shellcheck -s sh "$f"
+	try checkbashisms -p "$f"
+	try shfmt -ln posix -d "$f"
+	if isnew && grep -n '^[[:space:]]*# *shellcheck disable' "$f"; then
+		fail 'fix the finding instead of disabling shellcheck'
+	fi
+}
+
+lint_make() {
+	isnew || return 0
+	grep -q '^\.POSIX:' "$f" || case $f in
+	*.mk) ;;
+	*) fail 'Makefile must start with .POSIX:' ;;
+	esac
+	if grep -nE '^(ifeq|ifneq|ifdef|ifndef|else|endif|define)|[:+?]=.*\$\((shell|wildcard|patsubst|foreach)|\$\((shell|wildcard|patsubst|foreach|eval|call) |^[^#	]*%.*:|^[A-Za-z_]+ *(:=|\?=)' "$f"; then
+		fail 'GNU make extension; use POSIX make'
+	fi
+}
+
+lint_hol() {
+	if grep -nE '(^|[^A-Za-z0-9_])(cheat|mk_thm|new_axiom|mk_oracle_thm)([^A-Za-z0-9_]|$)' "$f"; then
+		fail 'proof is not real: remove cheat/axioms/oracles'
+	fi
+}
+
+for f; do
+	[ -f "$f" ] || continue
+	case $f in
+	/*) ;;
+	*) f=$PWD/$f ;;
+	esac
+	dir=$(dirname "$f")
+	name=$(basename "$f")
+	case $name in
+	*.c | *.h) lint_c ;;
+	*.sh) lint_sh ;;
+	Makefile | makefile | *.mk) lint_make ;;
+	*Script.sml) lint_hol ;;
+	*.*) ;;
+	*) head -n 1 "$f" | grep -Eq '^#!.*[/ ](ba|da|k|z)?sh( |$)' && lint_sh ;;
+	esac
+done
+exit "$rc"

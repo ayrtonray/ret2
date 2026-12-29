@@ -222,6 +222,26 @@ printf '1 2\n3\n' | ./examples/live live run.log
 
 The log format and recovery rules are in [live/LOG.md](live/LOG.md).
 
+## Several inputs: a weather example
+
+[examples/weather.c](examples/weather.c) replays two weather forecasts and the
+observations that later test them. It learns each forecaster's bias and recent
+error, and emits a blend that favors the better one:
+
+```sh
+./examples/weather                      # built-in synthetic data
+./examples/weather obs.csv gfs.csv ecmwf.csv
+./examples/weather -p                   # print every blend
+```
+
+The synthetic data only shows the mechanism; its scores say nothing about real
+forecasts. To use real data, write one `available,valid,temperature` line per
+entry, sorted by the first field, with times in Unix seconds and temperatures in
+whole hundredths of a degree Celsius. `available` is when the data was
+published, not when the forecast run started or what time it describes. Getting
+that wrong leaks the future, and ret2 cannot tell. Use one forecast lead time
+per file, and observations at the same valid times.
+
 ## What it does not guarantee
 
 ret2 controls what it delivers, not what your process does. Determinism and

@@ -7,6 +7,7 @@
 *.dumpedheap
 bench_io
 examples/live
+examples/weather
 live/test_live
 test_io
 test_ret2

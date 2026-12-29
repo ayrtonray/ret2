@@ -14,8 +14,9 @@ TEST = test_ret2
 IOTEST = test_io
 BENCH = bench_io
 EXAMPLE = examples/live
+WEATHER = examples/weather
 
-all: ${LIB} ${IOLIB} ${LIVELIB} ${EXAMPLE}
+all: ${LIB} ${IOLIB} ${LIVELIB} ${EXAMPLE} ${WEATHER}
 
 ${LIB}: ${OBJ}
 	${AR} rcs $@ ${OBJ}
@@ -40,6 +41,9 @@ live/test_live: live/test_live.o ${LIVELIB} ${LIB}
 
 ${EXAMPLE}: examples/live.o ${LIVELIB} ${LIB}
 	${CC} ${LDFLAGS} -o $@ examples/live.o ${LIVELIB} ${LIB} ${LDLIBS}
+
+${WEATHER}: examples/weather.o ${LIB}
+	${CC} ${LDFLAGS} -o $@ examples/weather.o ${LIB} ${LDLIBS}
 
 .c.o:
 	${CC} ${CPPFLAGS} ${CFLAGS} -c -o $@ $<
@@ -68,11 +72,14 @@ live/test_live.o: live/test_live.c live/ret2_live.h live/ret2_live_log.h ret2.h
 examples/live.o: examples/live.c live/ret2_live.h live/ret2_live_log.h ret2.h
 	${CC} ${CPPFLAGS} ${CFLAGS} -c -o $@ examples/live.c
 
+examples/weather.o: examples/weather.c ret2.h
+	${CC} ${CPPFLAGS} ${CFLAGS} -c -o $@ examples/weather.c
+
 ret2.o: ret2.h sha256.h
 sha256.o: sha256.h
 test.o: ret2.h
 
-test: ${TEST} ${IOTEST} live/test_live ${EXAMPLE}
+test: ${TEST} ${IOTEST} live/test_live ${EXAMPLE} ${WEATHER}
 	./test.sh
 
 bench: ${BENCH}
@@ -88,6 +95,7 @@ clean:
 	rm -f ${LIB} ${IOLIB} ${LIVELIB} ${TEST} ${IOTEST} bench_io \
 		live/test_live ${OBJ} test.o io/ret2_io.o io/test_io.o \
 		bench/io.o live/ret2_live.o live/ret2_live_log.o \
-		live/ret2_verify.o live/test_live.o examples/live.o ${EXAMPLE}
+		live/ret2_verify.o live/test_live.o examples/live.o ${EXAMPLE} \
+		examples/weather.o ${WEATHER}
 
 .PHONY: all test bench lint check clean
